@@ -12,6 +12,7 @@
 |---|---|
 | Revival assessment | done (this branch) |
 | Build/test baseline | done: green |
+| CI (build, 106 unit tests, 21 GameTests on every push and PR) | done |
 
 ## Known defects
 - Stale block-entity data in the GameTest structures (14 warnings per run).
@@ -21,7 +22,6 @@
 - 7 deprecated-for-removal `ResourceLocation(String, String)` calls.
 - Decompiled pre-0.7.0 code: improve names and comments where the work touches it, not in a big-bang rewrite.
 - Default branch named `claude/adoring-hopper-zwgpai`; no `main`.
-- No CI: add a GitHub Actions build-and-test workflow (the build is reproducible: 3–4 minutes).
 
 ## Upcoming features (not gated)
 - **Live Mode:** basic outcomes in play → runners, fielding detail and substitutions → broadcast cameras, presentation and crowd.
@@ -38,8 +38,10 @@
 - Live Mode: recorded-game fixtures; `-Dmcbaseball.liveTests=true` for the real API, only when needed.
 - **Still needed by a person:** client rendering and controls, two-client multiplayer, frame rate on CJ's laptop.
 
+## Decided (2026-12-19)
+- Stay on Forge 1.20.1 for now.
+- Finish Live Mode (phases 5–7) before presentation work.
+
 ## Decisions requiring CJ
-- Platform (stay on Forge 1.20.1, or port to NeoForge 1.21.1 later).
-- Next focus (Live Mode completion vs presentation).
 - MLB data and player names before any public release.
-- Renaming the default branch to `main`.
+- Renaming the default branch to `main` (approved; it's a repository setting that can't be changed from the development environment).
