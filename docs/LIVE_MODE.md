@@ -4,7 +4,7 @@ Watch a real MLB game recreated by the mod's NPCs in your Minecraft stadium.
 The real game decides every outcome; the mod's existing pitching, batting, fielding and
 running systems make it look right.
 
-**Status: Phases 1-4 of 7 done.**
+**Status: Phases 1-5 of 7 done.**
 
 * **Phase 1:** Field Controller → **Watch Live Game** opens a graphical browser of today's real
   games (LIVE / UPCOMING / FINAL) with scores, inning, outs, count, first-pitch time, line score
@@ -194,6 +194,6 @@ running systems make it look right.
 2. ✅ Select a game → live feed → score / inning / count / outs / batter / pitcher / runners in a HUD.
 3. ✅ `LiveBaseballSession`: detect new pitches and plays without duplicates; event queue; join mid-game.
 4. ✅ Real pitches → Minecraft pitcher/batter NPCs (`PitchCoordinateMapper`, pitch-type mapping).
-5. Basic outcomes (balls, strikes, walks, strikeouts, hits, outs, home runs).
+5. ✅ Basic outcomes (balls, strikes, walks, strikeouts, hits, outs, home runs): each official result shows its call, runners follow the base paths (never across the infield), home runs are a trot round every base (`LiveOutcome`).
 6. Runners and fielding detail, double plays, steals, errors, sacrifices, substitutions.
 7. Broadcast cameras, presentation, crowd.

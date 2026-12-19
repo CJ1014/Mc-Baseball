@@ -37,7 +37,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
 import javax.annotation.Nullable;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -58,7 +62,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>Phase 4 covers pitches and the batter. Balls put in play fly with the real batted-ball data when the feed
  * has it and the nearest fielder runs at them; the official result (runners, outs, runs) is then applied.
- * Believable fielding plays for each result are Phase 5.
+ * Phase 5: each official result is staged from {@link LiveOutcome}: its call is shown, runners follow the base
+ * paths waypoint by waypoint, and a home run is a trot round every base. Fielding detail is Phase 6.
  *
  * <p>Server thread only.
  */
@@ -148,6 +153,7 @@ public final class LiveRecreation implements LiveGameDirector {
             return;
         }
         this.tickDecor(g);
+        this.tickPaths();
         if (this.finished) {
             if (g.tick >= this.removeAt) {
                 this.close();
@@ -317,18 +323,26 @@ public final class LiveRecreation implements LiveGameDirector {
 
     private void applyResult(BaseballGame g, LiveBaseballSession s, LivePlay play) {
         RecreationState rec = s.recreation();
+        LiveOutcome.Plan plan = LiveOutcome.of(play.eventType());
         this.syncScore(g, rec);
         g.outs = Math.min(2, rec.outs);
         g.balls = 0;
         g.strikes = 0;
-        this.syncRunners(g, true);
+        this.syncRunners(g, true, plan.kind() == LiveOutcome.Kind.HOME_RUN);
         BaseballPlayerEntity batter = g.npc(g.batter);
         boolean batterOn = g.batter != null && this.isOnBase(g, g.batter);
         if (batter != null && !batterOn) {
             batter.clearHands();
-            batter.moveTo(this.geo.dugout(g.batter.side), 0.7);
+            if (plan.kind() == LiveOutcome.Kind.HOME_RUN) {
+                this.runAlong(batter, LiveOutcome.path(0, 4), this.geo.dugout(g.batter.side), 1.0);   // the trot
+            } else {
+                batter.moveTo(this.geo.dugout(g.batter.side), 0.7);
+            }
         }
-        int pause = 45;
+        if (!plan.call().isEmpty()) {
+            g.net.call(Component.literal(plan.call()));
+        }
+        int pause = plan.pauseTicks();
         switch (play.eventType()) {
             case "home_run" -> {
                 g.playSound((SoundEvent) ModSounds.HOME_RUN.get(), this.geo.home, 2.0F);
@@ -339,11 +353,9 @@ public final class LiveRecreation implements LiveGameDirector {
                 if (batter != null) {
                     batter.setAnim(NpcAnim.CHEER);
                 }
-                pause = 110;
             }
             case "strikeout", "strikeout_double_play", "strikeout_triple_play" ->
                 g.playSound((SoundEvent) ModSounds.STRIKEOUT.get(), this.geo.home, 1.0F);
-            case "single", "double", "triple" -> pause = 60;
             default -> {
             }
         }
@@ -371,6 +383,46 @@ public final class LiveRecreation implements LiveGameDirector {
         this.finished = true;
         this.removeAt = g.tick + BaseballConfig.GAME_OVER_CLEANUP_TICKS.get();
         g.pause(Integer.MAX_VALUE / 2, BaseballGame.NextStep.NEXT_PITCH);
+    }
+
+    /** NPCs running a sequence of waypoints (base paths). Server thread only. */
+    private final Map<BaseballPlayerEntity, ArrayDeque<Vec3>> paths = new HashMap<>();
+
+    private void runAlong(BaseballPlayerEntity n, java.util.List<Integer> bases, @Nullable Vec3 then, double speed) {
+        ArrayDeque<Vec3> q = new ArrayDeque<>();
+        for (int b : bases) {
+            q.add(this.geo.base(b));
+        }
+        if (then != null) {
+            q.add(then);
+        }
+        if (q.isEmpty()) {
+            return;
+        }
+        n.moveTo(q.poll(), speed);
+        if (q.isEmpty()) {
+            this.paths.remove(n);
+        } else {
+            this.paths.put(n, q);
+        }
+    }
+
+    private void tickPaths() {
+        this.paths.entrySet().removeIf(e -> {
+            BaseballPlayerEntity n = e.getKey();
+            if (n.isRemoved()) {
+                return true;
+            }
+            Vec3 target = n.moveTarget();
+            if (target == null || FieldGeometry.flatDist(n.position(), target) < 1.2) {
+                Vec3 next = e.getValue().poll();
+                if (next == null) {
+                    return true;
+                }
+                n.moveTo(next, 1.0);
+            }
+            return e.getValue().isEmpty() && n.moveTarget() == null;
+        });
     }
 
     private void pauseFor(BaseballGame g, int ticks) {
@@ -444,6 +496,23 @@ public final class LiveRecreation implements LiveGameDirector {
 
     /** Puts the runners the real game has on base onto the bases (walking/running there if {@code animate}). */
     private void syncRunners(BaseballGame g, boolean animate) {
+        this.syncRunners(g, animate, false);
+    }
+
+    /**
+     * Puts the real game's runners on their bases. Animated runners follow the base paths from where they were
+     * (the batter from home); with {@code runnersScore} (a home run) vacated runners run home before the dugout.
+     */
+    private void syncRunners(BaseballGame g, boolean animate, boolean runnersScore) {
+        Map<LineupSlot, Integer> was = new HashMap<>();
+        for (int b = 1; b <= 3; b++) {
+            if (g.onBase[b] != null) {
+                was.put(g.onBase[b], b);
+            }
+        }
+        if (g.batter != null) {
+            was.putIfAbsent(g.batter, 0);
+        }
         RecreationState rec = this.session.recreation();
         LiveRoster off = this.offenseRoster(g);
         LineupSlot[] next = new LineupSlot[4];
@@ -461,7 +530,12 @@ public final class LiveRecreation implements LiveGameDirector {
             if (prev != null && !contains(next, prev) && prev != g.batter) {
                 BaseballPlayerEntity n = g.npc(prev);
                 if (n != null) {
-                    n.moveTo(this.geo.dugout(prev.side), 0.7);
+                    if (animate && runnersScore) {
+                        this.runAlong(n, LiveOutcome.path(b, 4), this.geo.dugout(prev.side), 1.0);
+                    } else {
+                        this.paths.remove(n);
+                        n.moveTo(this.geo.dugout(prev.side), 0.7);
+                    }
                 }
             }
         }
@@ -474,8 +548,15 @@ public final class LiveRecreation implements LiveGameDirector {
             if (n != null) {
                 n.clearHands();
                 if (animate) {
-                    n.moveTo(this.geo.base(b), 1.0);
+                    Integer from = was.get(next[b]);
+                    if (from != null && from < b) {
+                        this.runAlong(n, LiveOutcome.path(from, b), null, 1.0);   // along the bases, never across
+                    } else {
+                        this.paths.remove(n);
+                        n.moveTo(this.geo.base(b), 1.0);
+                    }
                 } else {
+                    this.paths.remove(n);
                     g.place(next[b], this.geo.base(b), this.geo.base(Math.min(b + 1, 4)));
                 }
             }

@@ -24,7 +24,7 @@
 - Default branch named `claude/adoring-hopper-zwgpai`; no `main`.
 
 ## Upcoming features (not gated)
-- **Live Mode:** basic outcomes in play → runners, fielding detail and substitutions → broadcast cameras, presentation and crowd.
+- **Live Mode:** ~~basic outcomes in play~~ (done: `LiveOutcome`, base-path running, home-run trot) → runners, fielding detail and substitutions → broadcast cameras, presentation and crowd.
 - Cutter and splitter pitch types.
 - Field-building guide in game.
 - Season or league mode on top of career stats.
