@@ -4,7 +4,7 @@
 
 ## Current objectives
 1. Keep the build and all tests green while development resumes (baseline: 106 unit tests, 21 GameTests).
-2. Decide the next focus with CJ: Live Mode phases 5–7, or normal-game presentation (see "Decisions").
+2. Finish Live Mode (phase 5 done; phases 6–7 next), then normal-game presentation.
 3. A first human play session (single player and two-client multiplayer) to find what the automated tests can't.
 
 ## Active work
@@ -17,6 +17,7 @@
 ## Known defects
 - Stale block-entity data in the GameTest structures (14 warnings per run).
 - Live watches are lost on server restart (documented limitation).
+- **`stadiumnolights` GameTest fails intermittently (pre-existing).** In the no-lights stadium the NPC game sometimes puts almost no balls in play (e.g. 0–2 in play from 30 pitches, almost no called strikes; the other two stadium variants are normal in the same run). Reproduced on the unchanged branch (2 of 2 runs in the cloud container) and on the Live Mode phase 5 branch (3 of 4 runs); it passes in GitHub CI and passed once in the container. The batch runs all three stadiums side by side; the lane from home plate to the mound is clear. Next step: log the pitch trajectory (crossed / in zone / where the ball stopped) for that variant to find out why pitches don't reach the plate.
 
 ## Technical debt
 - 7 deprecated-for-removal `ResourceLocation(String, String)` calls.
