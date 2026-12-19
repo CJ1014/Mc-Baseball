@@ -5,6 +5,8 @@ field, pick teams, and play with humans and NPCs. Now with **Live Mode**: browse
 real MLB games from the Field Controller and follow one live: the HUD shows the real game and your NPCs play it out pitch by pitch
 (see [docs/LIVE_MODE.md](docs/LIVE_MODE.md)).
 
+**Status: active development again (2026-12).** Measured state and plan: [docs/ASSESSMENT.md](docs/ASSESSMENT.md), [docs/BACKLOG.md](docs/BACKLOG.md).
+
 ## Build
 
 ```
